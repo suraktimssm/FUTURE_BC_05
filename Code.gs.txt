@@ -1,0 +1,53 @@
+function updateCryptoPrices() {
+  try {
+    // Connect to the active Google Sheet
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+    // CoinGecko API endpoint for live prices
+    const apiUrl = "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,polygon&vs_currencies=usd";
+
+    // Fetch live data
+    const response = UrlFetchApp.fetch(apiUrl, { muteHttpExceptions: true });
+    const statusCode = response.getResponseCode();
+
+    // Handle rate limit or fetch errors
+    if (statusCode !== 200) {
+      sheet.getRange("F1").setValue("⚠️ API limit reached or error occurred. Try again later.");
+      return;
+    }
+
+    // Parse the API response
+    const data = JSON.parse(response.getContentText());
+    const tokens = ["bitcoin", "ethereum", "polygon"];
+
+    // Loop through each token and update price + total value
+    tokens.forEach((token, i) => {
+      const row = i + 2; // Row 2 = Bitcoin, 3 = Ethereum, 4 = Polygon
+      const price = data[token].usd;
+
+      // Update Live Price (USD)
+      sheet.getRange(row, 3).setValue(price);
+
+      // Get user's holdings from column B
+      const holdings = sheet.getRange(row, 2).getValue();
+
+      // Update Total Value (USD)
+      sheet.getRange(row, 4).setValue(price * holdings);
+    });
+
+    // Recalculate and display total portfolio value
+    sheet.getRange("D5").setFormula("=SUM(D2:D4)");
+
+    // Show timestamp of last successful update
+    sheet.getRange("F2").setValue("✅ Last Updated: " + new Date().toLocaleString());
+
+    // Success message
+    Logger.log("Crypto prices updated successfully.");
+
+  } catch (error) {
+    // Display error message on the sheet if something goes wrong
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    sheet.getRange("F1").setValue("❌ Error: " + error.message);
+    Logger.log("Error occurred: " + error);
+  }
+}
